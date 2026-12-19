@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    /* Sky, sunlight and clouds. The glass card stays the same. */
+    body {
+      --sun: clamp(24px, 4vw, 54px);
+      --cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 680 195'%3E%3Cdefs%3E%3ClinearGradient id='c' x2='.12' y2='1' gradientUnits='objectBoundingBox'%3E%3Cstop stop-color='%23fff2e1' stop-opacity='.78'/%3E%3Cstop offset='.52' stop-color='%23bbcbe1' stop-opacity='.42'/%3E%3Cstop offset='1' stop-color='%235e83ae' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='url(%23c)' filter='url(%23b)' d='M12 150Q58 130 114 140Q119 114 155 112Q171 71 226 67Q256 19 317 26Q384 21 415 80Q449 75 476 101Q511 85 549 106Q570 107 597 131Q633 131 668 151Q609 178 396 167Q196 192 12 150Z'/%3E%3C/svg%3E");
+      background-color: #102846;
+      background-image:
+        radial-gradient(circle at 78% 16%, #ffedc7 0, #ffd9a2 calc(var(--sun) - 1px), transparent var(--sun)),
+        radial-gradient(ellipse at 78% 17%, #ffc88a66 0%, #efa17226 17%, transparent 42%),
+        radial-gradient(ellipse at 88% 105%, #da9c92 0%, #9d859b55 26%, transparent 53%),
+        linear-gradient(158deg, #08162c 1%, #193e68 46%, #44759c 78%, #776d91 100%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+    .orb {
+      position: fixed;
+      width: clamp(350px, 62vw, 960px);
+      aspect-ratio: 680 / 195;
+      background: var(--cloud) center / contain no-repeat;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { top: 18%; right: -4%; opacity: .55; }
+    .orb-2 { bottom: 1%; left: -10%; width: clamp(430px, 76vw, 1150px); opacity: .75; }
+    @media (max-width: 575px) {
+      .orb-1 { top: 18%; right: -26%; }
+      .orb-2 { bottom: 4%; left: -30%; }
+    }
+    .glass{
+      color:#fff;
+      background:rgba(255,255,255,.15);
+      -webkit-backdrop-filter:blur(26px) saturate(160%);
+      backdrop-filter:blur(26px) saturate(160%);
+      border:1px solid rgba(255,255,255,.22);
+      box-shadow:0 24px 60px rgba(8,4,30,.45), inset 0 1px 0 rgba(255,255,255,.45);
+    }
+    .glass .form-control::placeholder{color:rgba(255,255,255,.6);}
+  </style>
+</head>
+<body class="text-white">
+
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+
+  <main class="container min-vh-100 d-flex align-items-center py-4 py-md-5 position-relative">
+    <div class="row w-100 g-0">
+      <div class="col-12 col-md-9 col-lg-7 col-xl-5 mx-auto">
+
+        <div class="glass card border-0 rounded-4">
+          <div class="card-body p-4 p-sm-5">
+
+            <!-- header: icon + title -->
+            <div class="d-flex align-items-center gap-3 mb-4">
+              <div class="bg-white bg-opacity-25 border border-white border-opacity-25 rounded-3 d-flex align-items-center justify-content-center p-2 fs-4 lh-1" aria-hidden="true">🌤</div>
+              <div class="me-auto">
+                <h1 class="h4 fw-bold mb-0">Weather</h1>
+                <p class="small mb-0 text-white text-opacity-75">Search any city.</p>
+              </div>
+            </div>
+
+            <!-- 1) form: استنى submit، وامنع الـ refresh -->
+            <form id="search-form" class="input-group input-group-lg mb-3" autocomplete="off">
+                <input id="city-input" class="form-control bg-white bg-opacity-10 text-white border-white border-opacity-25" type="text" placeholder="e.g. Cairo" autocomplete="off" aria-label="City name">
+              <button id="search-btn" class="btn btn-light  fw-semibold px-4" type="submit">Search</button>
+            </form>
+
+            <!-- 2) status: مخفية بـ d-none. اكشفها وقت التحميل أو الخطأ، ورجّعها بعده -->
+            <p id="status" class="small mb-0 text-white text-opacity-75 d-none" role="status" aria-live="polite"></p>
+
+            <!-- 3) before the first search: الرسالة دي ظاهرة، والكارت مخفي -->
+            <p id="empty-state" class="small mb-0 mt-4 pt-4 border-top border-white border-opacity-25 text-white text-opacity-75">
+              Search a city above and the weather shows up here.
+            </p>
+
+            <!-- 4) weather card: الحقول دي هتملاها من الـ API.
+                 أول ما البيانات توصل: شيل d-none من هنا، وضيفها على #empty-state -->
+            <div id="weather-card" class="border-top border-white border-opacity-25 pt-4 mt-4 d-none ">
+              <div class="d-flex align-items-start gap-3">
+                <div class="me-auto">
+                  <h2 id="city-name" class="h5 fw-semibold mb-1">—</h2>
+                  <p id="weather-desc" class="small mb-0 text-white text-opacity-75"></p>
+                </div>
+                <div id="weather-icon" class="fs-1 lh-1" aria-hidden="true">—</div>
+              </div>
+
+              <div class="d-flex align-items-end gap-2 mt-3">
+                <span id="temp" class="display-4 fw-bold lh-1">—</span>
+                <span class="fs-5 text-white text-opacity-75 mb-1">°C</span>
+              </div>
+
+              <div class="row g-2 mt-4">
+                <div class="col-4">
+                  <div class="bg-white bg-opacity-10 border border-white border-opacity-25 rounded-3 p-2 text-center h-100">
+                    <span class="small d-block text-white text-opacity-75">Feels like</span>
+                    <span id="feels-like" class="fw-semibold small">—</span>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="bg-white bg-opacity-10 border border-white border-opacity-25 rounded-3 p-2 text-center h-100">
+                    <span class="small d-block text-white text-opacity-75">Humidity</span>
+                    <span id="humidity" class="fw-semibold small">—</span>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="bg-white bg-opacity-10 border border-white border-opacity-25 rounded-3 p-2 text-center h-100">
+                    <span class="small d-block text-white text-opacity-75">Wind</span>
+                    <span id="wind" class="fw-semibold small">—</span>
+                  </div>
+                </div>
+              </div>
+
+              <p id="updated-at" class="small mb-0 mt-3 text-white text-opacity-50">—</p>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+<script src="js/index.js"></script>
+</body>
+</html>
